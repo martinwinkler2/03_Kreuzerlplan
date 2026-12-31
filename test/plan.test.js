@@ -51,6 +51,17 @@ test('Einstellen nennt genau, was nicht mehr passt', () => {
   assert.equal(p.start, 270);
 });
 
+test('Kontaktbezeichnungen: kürzen, entfernen, ältere Pläne ohne dieses Feld', () => {
+  let p = P.kontaktBenennen(P.neuerPlan(), 24, `  ${'x'.repeat(30)}`).plan;
+  assert.equal(p.kontaktnamen[24].length, P.LAENGE.kontaktname);
+  assert.deepEqual(P.einstellen(p, { kontakte: 23 }).entfernt, [`Bezeichnung „${p.kontaktnamen[24]}“ am Kontakt 47/48`]);
+  assert.deepEqual(P.pruefen(p).kontaktnamen, p.kontaktnamen);
+  assert.deepEqual(P.loeschen(p, { art: 'kontaktname', k: 24 }).plan.kontaktnamen, {});
+  assert.deepEqual(P.kontaktBenennen(p, 24, ' ').plan.kontaktnamen, {});
+  const { kontaktnamen, ...alt } = p;
+  assert.deepEqual(P.pruefen(alt).kontaktnamen, {});
+});
+
 test('Prüfen verwirft Unsinn und behält gültige Pläne unverändert', () => {
   const p = P.brueckeSetzen(P.verbindungSetzen(mit({ bezeichnung: 'Ä' }), 2, 300, 0).plan, 1, 2).plan;
   assert.deepEqual(P.pruefen(JSON.parse(JSON.stringify(p))), p);
