@@ -18,6 +18,7 @@
     <button id="kopieren">Kopieren</button>
     <button id="pdf">PDF</button>
     <button id="speichern" class="haupt" title="Strg+S">Speichern</button>
+    <button id="konto" title="Konto und Abmelden"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.5"/><path d="M3.5 17a6.5 6.5 0 0 1 13 0"/></svg><span></span></button>
   </nav>
 </header>
 <div id="meldung" role="alert" hidden><span></span><button aria-label="Meldung schließen">Schließen</button></div>
@@ -65,6 +66,49 @@
     <div id="flaeche"><svg id="plan" role="img" aria-label="Schaltprogramm"><g id="marken"></g><g id="formen"></g><g id="entwurf"></g></svg><input id="textfeld" aria-label="Beschriftung der Stellung" hidden></div>
   </div>
 </main>
+<dialog id="anmeldung" aria-labelledby="anmeldetitel">
+  <form>
+    <img src="symbol.svg" alt="" width="48" height="48">
+    <h1 id="anmeldetitel">Kreuzerlplan</h1>
+    <p class="text"></p>
+    <div class="felder">
+      <label>Benutzer<input name="name" autocomplete="username" maxlength="60" required></label>
+      <label>Passwort<input name="passwort" type="password" autocomplete="current-password" maxlength="200" required></label>
+      <label class="nochmal">Passwort wiederholen<input name="nochmal" type="password" autocomplete="new-password" maxlength="200"></label>
+    </div>
+    <p class="fehler" role="alert"></p>
+    <button class="haupt">Anmelden</button>
+    <button type="button" class="anderer">Anderer Benutzer</button>
+  </form>
+</dialog>
+<dialog id="kontofenster">
+  <h2></h2>
+  <form>
+    <h3>Passwort ändern</h3>
+    <input name="name" autocomplete="username" hidden>
+    <label>Bisheriges Passwort<input name="alt" type="password" autocomplete="current-password" maxlength="200" required></label>
+    <label>Neues Passwort, mindestens 8 Zeichen<input name="neu" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label>
+    <label>Neues Passwort wiederholen<input name="nochmal" type="password" autocomplete="new-password" maxlength="200" required></label>
+    <p class="fehler" role="alert"></p>
+    <button>Passwort ändern</button>
+  </form>
+  <div class="knoepfe"><button data-zu>Schließen</button><button id="verwalten">Benutzer verwalten</button><button id="abmelden" class="haupt">Abmelden</button></div>
+</dialog>
+<dialog id="benutzer">
+  <h2>Benutzer verwalten</h2>
+  <div class="tabelle"><table><thead><tr><th>Benutzer</th><th>Rolle</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+  <form>
+    <h3>Neuer Benutzer</h3>
+    <div class="zeile">
+      <label>Benutzer<input name="name" autocomplete="off" maxlength="60" required></label>
+      <label>Passwort, mindestens 8 Zeichen<input name="passwort" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label>
+      <button>Anlegen</button>
+    </div>
+    <label class="haken"><input type="checkbox" name="verwalter"> Darf Benutzer verwalten</label>
+    <p class="fehler" role="alert"></p>
+  </form>
+  <div class="knoepfe"><button data-zu>Schließen</button></div>
+</dialog>
 <dialog id="frage"><h2></h2><div class="inhalt"></div><div class="knoepfe"></div></dialog>
 <dialog id="liste">
   <h2>Plan öffnen</h2>
