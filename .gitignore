@@ -1,4 +1,6 @@
 node_modules/
-# Enthält das Datenbankpasswort
-.env
+
+# Zugangsdaten, Vorlage und Ausgaben gehören nicht ins Repository
 Postgre Datenbank.txt
+.env
+*.pdf
