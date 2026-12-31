@@ -29,6 +29,7 @@ export function voll(schritt, start, text = 'VORLAUF RECHTS') {
   z.forEach((x, i) => { p = P.beschriften(p, x.g, `${text} ${i}`).plan; p = P.schluesselUmschalten(p, x.g).plan; if (i) p = P.rueckzugSetzen(p, x.g, z[i - 1].g).plan; });
   for (let k = 1; k < 24; k += 1) p = P.verbindungSetzen(p, k, z[k % 5].g, z[k % 5 + 1 + k % 6].g).plan;
   for (const b of [[2, 4], [2, 48], [6, 8], [6, 10], [10, 12], [4, 20], [1, 3], [1, 47], [5, 9], [2, 3], [2, 5], [2, 47], [2, 41], [7, 10], [9, 10], [11, 10], [13, 24], [15, 24]]) p = P.brueckeSetzen(p, ...b).plan;
+  for (let k = 1; k <= 24; k++) p = P.kontaktBenennen(p, k, ['K1', 'Motor', 'HAUPTSCHÜTZ LINKS WW', 'Ω≥5 lang mit Wort'][k % 4]).plan;
   return p;
 }
 
@@ -37,6 +38,7 @@ test('Kein Text überdeckt einen anderen oder verlässt die Seite', () => {
     pruefeSeite(voll(schritt, start), `${schritt}° ab ${start}°, voll`);
     pruefeSeite(P.einstellen(P.neuerPlan(), { schritt, start }).plan, `${schritt}° ab ${start}°, leer`);
   }
+  for (const schritt of P.SCHRITTE) pruefeSeite(P.kontaktBenennen(P.einstellen(P.neuerPlan(), { schritt }).plan, 5, 'WWWWWWWWWWWWWWWWWWWW').plan, `${schritt}° mit Kontaktname`);
   for (const kontakte of [1, 5, 12]) pruefeSeite(P.einstellen(P.neuerPlan(), { kontakte, zwischenzeilen: false }).plan, `${kontakte} Kontakte`);
 });
 
@@ -66,6 +68,20 @@ test('Trefferprüfung findet Felder, Klemmen und Einträge', () => {
   assert.deepEqual(Z.eintraegeBei(p, l, l.xk(4), l.symbolEnde + tief.tiefe), [{ art: 'bruecke', nr: 0 }]);
   assert.equal(Z.eintraegeBei(p, l, l.xk(3), l.symbolEnde - 3).length, 2);
   assert.deepEqual(Z.eintraegeBei(p, l, l.rueckzuege[0].x, y(285)), [{ art: 'rueckzug', nr: 0 }]);
+});
+
+test('Kontaktbezeichnung bleibt im Feld über der Klemmennummer und ist dort zu treffen', () => {
+  for (const name of ['K1', 'Motor 1', 'Hauptschütz links', 'W'.repeat(20)]) {
+    const p = P.brueckeSetzen(P.kontaktBenennen(P.neuerPlan(), 3, name).plan, 5, 6).plan, l = Z.aufteilung(p);
+    const o = l.symbol + 1.3, u = o + l.namen.feld, x = l.xk(3);
+    const texte = Z.zeichneSchaltprogramm(p, l).filter((f) => f.art === 'text' && f.farbe === '#a51e22' && f.y > l.symbol && f.y < l.mitte);
+    assert.ok(texte.length);
+    for (const f of texte) for (const [a, b] of kasten(f)) assert.ok(a > x - l.halb && a < x + l.halb && b > o && b < u, `„${f.text}“ ragt aus dem Feld`);
+    assert.deepEqual(Z.eintraegeBei(p, l, x, (o + u) / 2), [{ art: 'kontaktname', k: 3 }]);
+    assert.equal(Z.treffer(p, l, x, u + 1).klemme, 5);
+    assert.equal(Z.treffer(p, l, x, l.symbolEnde - 3).klemme, 6);
+    assert.equal(Z.eintraegeBei(p, l, x, l.symbolEnde - 3)[0].art, 'bruecke');
+  }
 });
 
 test('Einpassen: Text bleibt im Feld, Sonderzeichen bleiben erhalten', () => {

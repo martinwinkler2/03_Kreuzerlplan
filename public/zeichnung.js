@@ -159,6 +159,18 @@ function klemmenreihe(p, oben, xk) {
   return { boegen, pfeile, hoehe: Math.max(8.5, bedarf + 1.8) };
 }
 
+/**
+ * Bezeichnungen der Kontakte im Feld über der oberen Klemmennummer. Kurze stehen waagrecht,
+ * lange senkrecht; dafür werden die oberen Kästchen aller Kontakte höher.
+ */
+function kontaktnamen(p, breite) {
+  const FELD = 4.7, HOECHSTENS = 15;
+  const liste = Object.entries(p.kontaktnamen).map(([k, text]) => ({ k: +k, text, quer: textBreite(text, 1.7) > breite }));
+  const feld = Math.min(HOECHSTENS, Math.max(FELD, ...liste.filter((n) => n.quer).map((n) => textBreite(n.text, 2.2) + 0.9)));
+  for (const n of liste) Object.assign(n, n.quer ? einpassen(n.text, feld - 0.8, breite, 2.2, 1.45) : einpassen(n.text, breite, FELD - 0.4, 2.4, 1.6));
+  return { liste, feld, mehr: feld - FELD };
+}
+
 /** Alle Maße des Schaltprogramms. Dient der Zeichnung und der Trefferprüfung. */
 export function aufteilung(p) {
   const s = { rueck: X0, schluessel: X0 + 9, text: X0 + 14.5, grad: X0 + 39, kontakte: X0 + 47.5 };
@@ -167,7 +179,9 @@ export function aufteilung(p) {
   const rechts = s.kontakte + kb * p.kontakte;
   const oben = klemmenreihe(p, true, xk), unten = klemmenreihe(p, false, xk);
   const kopf = KOPF_OBEN + BALKEN;
-  const symbol = kopf + Math.max(oben.hoehe, 9), symbolEnde = symbol + SYMBOLHOEHE;
+  const halb = Math.min(2.2, kb * 0.4), namen = kontaktnamen(p, 2 * halb - 0.5);
+  const symbol = kopf + Math.max(oben.hoehe, 9), symbolEnde = symbol + SYMBOLHOEHE + namen.mehr;
+  const mitte = symbolEnde - SYMBOLHOEHE / 2; // zwischen oberer und unterer Klemme
   const tabelleOben = symbolEnde + unten.hoehe;
   const z = zeilen(p);
   const zh = Math.min(6, (RAND_UNTEN - 21 - tabelleOben) / z.length);
@@ -194,7 +208,7 @@ export function aufteilung(p) {
     r.ya = r.a.my + (trifft(r.von, 'nach') ? ab * zh * 0.24 : 0);
     r.yz = r.z.my - (trifft(r.nach, 'von') ? ab * zh * 0.24 : 0);
   }
-  return { s, kb, xk, rechts, kopf, symbol, symbolEnde, tabelleOben, tabelleUnten: tabelleOben + zh * z.length, zh, zeilen: z, zu, oben, unten, rueckzuege: pfeile, spurBreite: schritt };
+  return { s, kb, xk, rechts, kopf, symbol, symbolEnde, mitte, halb, namen, tabelleOben, tabelleUnten: tabelleOben + zh * z.length, zh, zeilen: z, zu, oben, unten, rueckzuege: pfeile, spurBreite: schritt };
 }
 
 function zeichneRueckzug(b, r, farbe = ROT, strich) {
@@ -227,21 +241,30 @@ function zeichneProgramm(b, p, l) {
   kopftext('Grad', (s.grad + s.kontakte) / 2);
 
   // Klemmen und Kontakte wie in der Vorlage
-  const kast = 7, halb = Math.min(2.2, kb * 0.4), r = 0.4;
+  const { halb, namen } = l, kast = 7, kastOben = kast + namen.mehr, r = 0.4;
   for (let k = 1; k <= p.kontakte; k++) {
     const x = xk(k), o = symbol + 1.3, u = symbolEnde - 1.3 - kast;
     if (k > 1) { b.linie(x - kb / 2, kopf, x - kb / 2, kopf + 2.2); b.linie(x - kb / 2, to - 2.2, x - kb / 2, to); }
     b.linie(x, symbol + r, x, o); b.linie(x, symbolEnde - r, x, symbolEnde - 1.3);
     b.kreis(x, symbol, r); b.kreis(x, symbolEnde, r);
-    b.rechteck(x - halb, o, 2 * halb, kast, { farbe: SCHWARZ, radius: 0.8 });
+    b.rechteck(x - halb, o, 2 * halb, kastOben, { farbe: SCHWARZ, radius: 0.8 });
     b.rechteck(x - halb, u, 2 * halb, kast, { farbe: SCHWARZ, radius: 0.8 });
-    b.linie(x - halb, o + kast - 2.3, x + halb, o + kast - 2.3); b.linie(x - halb, u + 2.3, x + halb, u + 2.3);
-    b.text(String(2 * k - 1), x, o + kast - 0.45, 2.1, { anker: 'mitte' });
+    b.linie(x - halb, o + kastOben - 2.3, x + halb, o + kastOben - 2.3); b.linie(x - halb, u + 2.3, x + halb, u + 2.3);
+    b.text(String(2 * k - 1), x, o + kastOben - 0.45, 2.1, { anker: 'mitte' });
     b.text(String(2 * k), x, u + 1.85, 2.1, { anker: 'mitte' });
-    const a = o + kast + 0.9, e = u - 0.9;
-    b.linie(x, o + kast, x, a - r); b.linie(x, u, x, e + r);
+    const a = o + kastOben + 0.9, e = u - 0.9;
+    b.linie(x, o + kastOben, x, a - r); b.linie(x, u, x, e + r);
     b.kreis(x, a, r); b.kreis(x, e, r);
     b.linie(x - 0.9, a + 0.5, x, e - r);
+  }
+
+  for (const n of namen.liste) {
+    const x = xk(n.k), my = symbol + 1.3 + namen.feld / 2, zl = n.groesse * 1.15;
+    n.zeilen.forEach((t, i) => {
+      const weg = (i - (n.zeilen.length - 1) / 2) * zl + n.groesse * 0.35;
+      if (n.quer) b.text(t, x + weg, my, n.groesse, { farbe: ROT, anker: 'mitte', winkel: -90 });
+      else b.text(t, x, my + weg, n.groesse, { farbe: ROT, anker: 'mitte' });
+    });
   }
 
   // Brücken
@@ -409,7 +432,7 @@ export function treffer(p, l, x, y) {
   const { s } = l;
   if (x < X0 || x > l.rechts || y < l.kopf || y >= l.tabelleUnten) return null;
   const k = x >= s.kontakte ? Math.min(p.kontakte, Math.floor((x - s.kontakte) / l.kb) + 1) : 0;
-  if (y < l.tabelleOben) return k ? { bereich: 'klemme', k, klemme: y < (l.symbol + l.symbolEnde) / 2 ? 2 * k - 1 : 2 * k } : null;
+  if (y < l.tabelleOben) return k ? { bereich: 'klemme', k, klemme: y < l.mitte ? 2 * k - 1 : 2 * k, namensfeld: y > l.symbol + 1.3 && y < l.symbol + 1.3 + l.namen.feld } : null;
   const zeile = l.zeilen[Math.min(l.zeilen.length - 1, Math.floor((y - l.tabelleOben) / l.zh))];
   if (k) return { bereich: 'feld', k, zeile };
   return { bereich: x < s.schluessel ? 'rueckzug' : x < s.text ? 'schluessel' : x < s.grad ? 'text' : 'grad', zeile };
@@ -425,6 +448,7 @@ export function eintraegeBei(p, l, x, y) {
   const t = treffer(p, l, x, y);
   if (!t) return [];
   if (t.bereich === 'klemme') {
+    if (t.namensfeld && p.kontaktnamen[t.k]) return [{ art: 'kontaktname', k: t.k }];
     const naechster = [...l.oben.boegen, ...l.unten.boegen].map((a) => {
       const pk = bogenpunkte(a);
       return { a, d: Math.min(...pk.slice(1).map((q, i) => abstand(x, y, pk[i], q))) };
