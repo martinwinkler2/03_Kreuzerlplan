@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kreuzerlplan</title>
+<link rel="icon" href="symbol.svg">
+<link rel="stylesheet" href="stil.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <label class="bez"><span>Bezeichnung des Plans <em>Pflichtfeld</em></span><input id="bezeichnung" data-feld="bezeichnung" autocomplete="off"></label>
+  <span id="stand" role="status"></span>
+  <nav>
+    <button id="neu">Neu</button>
+    <button id="oeffnen">Öffnen</button>
+    <button id="kopieren">Kopieren</button>
+    <button id="pdf">PDF</button>
+    <button id="speichern" class="haupt" title="Strg+S">Speichern</button>
+  </nav>
+</header>
+<div id="meldung" role="alert" hidden><span></span><button aria-label="Meldung schließen">Schließen</button></div>
+<main>
+  <aside>
+    <section>
+      <h2>Frontschild</h2>
+      <svg id="schild" role="img" aria-label="Frontschild"></svg>
+    </section>
+    <section class="raster">
+      <h2>Plan</h2>
+      <label>Schrittweite<select id="schritt"></select></label>
+      <label>Startwert<select id="start"></select></label>
+      <label>Kontakte<select id="kontakte"></select></label>
+      <label class="haken"><input type="checkbox" id="zwischen"> Zwischenzeilen</label>
+    </section>
+    <section>
+      <h2>Schalter</h2>
+      <label>Schaltertype<input data-feld="schalter.type"></label>
+      <label>Bauform<input data-feld="schalter.bauform"></label>
+      <label>Frontschild<input data-feld="schalter.frontschild"></label>
+      <label>Zusatzeinrichtung<input data-feld="schalter.zusatz"></label>
+      <label>Bemerkung<textarea data-feld="schalter.bemerkung" rows="3"></textarea></label>
+    </section>
+    <section>
+      <h2>Kunde</h2>
+      <label>Kundennummer<input data-feld="kunde.nummer"></label>
+      <label>Name<input data-feld="kunde.name"></label>
+      <label>Straße<input data-feld="kunde.strasse"></label>
+      <label>Ort<input data-feld="kunde.ort"></label>
+      <label>Telefon<input data-feld="kunde.telefon"></label>
+      <label>E-Mail<input data-feld="kunde.email"></label>
+      <label>Datum<input type="date" data-feld="kunde.datum"></label>
+    </section>
+  </aside>
+  <div id="arbeit">
+    <div id="leiste">
+      <div id="werkzeuge" role="toolbar" aria-label="Werkzeuge"></div>
+      <div class="verlauf">
+        <button id="zurueck" title="Strg+Z">Rückgängig</button>
+        <button id="vor" title="Strg+Y">Wiederholen</button>
+      </div>
+      <p id="anleitung" aria-live="polite"></p>
+    </div>
+    <div id="flaeche"><svg id="plan" role="img" aria-label="Schaltprogramm"><g id="marken"></g><g id="formen"></g><g id="entwurf"></g></svg><input id="textfeld" aria-label="Beschriftung der Stellung" hidden></div>
+  </div>
+</main>
+<dialog id="frage"><h2></h2><div class="inhalt"></div><div class="knoepfe"></div></dialog>
+<dialog id="liste">
+  <h2>Plan öffnen</h2>
+  <input id="suche" type="search" placeholder="Suchen nach Bezeichnung, Schaltertype oder Kunde" aria-label="Pläne durchsuchen">
+  <div class="tabelle"><table><thead><tr><th>Bezeichnung</th><th>Schaltertype</th><th>Kunde</th><th>Geändert</th><th></th></tr></thead><tbody></tbody></table><p id="leer"></p></div>
+  <div class="knoepfe"><button data-zu>Schließen</button></div>
+</dialog>
+<dialog id="vorschau">
+  <div class="blatt"><svg id="seite" viewBox="0 0 210 297" role="img" aria-label="Vorschau der PDF-Seite"></svg></div>
+  <div class="knoepfe"><button data-zu>Schließen</button><button id="herunterladen" class="haupt">Als PDF herunterladen</button></div>
+</dialog>
+</body>
+</html>

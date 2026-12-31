@@ -1,40 +1,33 @@
 # Kreuzerlplan
 
-Web-App zum Zeichnen von Schaltprogrammen (Kreuzerlplänen) für Nockenschalter. Sie läuft lokal für einen Benutzer, speichert in PostgreSQL und gibt den Plan als A4-PDF aus.
+Web-App zum Zeichnen, Speichern und Ausgeben von Kreuzerlplänen für Nockenschalter. Läuft lokal im Browser, für einen Benutzer, ohne Anmeldung und ohne Internet.
 
-## Starten (Windows)
+## Starten
 
-Voraussetzung: Node.js ab Version 20.12 und eine laufende PostgreSQL-Datenbank.
+Doppelklick auf `Kreuzerlplan starten.cmd`. Das schwarze Fenster offen lassen, Schließen beendet die App. Benötigt Node.js ab Version 18 und eine laufende PostgreSQL-Datenbank.
 
-1. `Kreuzerlplan starten.cmd` doppelklicken.
-2. Beim ersten Mal öffnet sich die Datei `.env`. Dort hinter `PGPASSWORD=` das Datenbankpasswort eintragen und speichern.
-3. Der Browser öffnet http://localhost:5210. Zum Beenden das Startfenster schließen.
+Die Zugangsdaten stehen in `Postgre Datenbank.txt` im übergeordneten Ordner. Nur diese Datei gilt, sie gehört nicht ins Repository:
 
-Auf anderen Systemen: `.env.example` als `.env` kopieren, dann `npm ci` und `npm start`.
+```
+Host: localhost
+Port: 5432
+User: …
+Passwort: …
+Datenbank: …
+SCHEMA: …
+```
 
-Die Datei `.env` mit dem Passwort bleibt lokal und ist in `.gitignore` eingetragen. Das Schema `MWI01` und die Tabelle `kreuzerlplaene` legt die App beim ersten Start an. Ein vorhandenes Schema wird auch als `mwi01` erkannt.
-
-## Bedienung
-
-| Eintrag | So geht es |
-|---|---|
-| Kreuz | In ein Feld klicken, nochmals klicken entfernt es |
-| Unterbrechungsfreie Verbindung | Senkrecht über die Felder ziehen, oder Werkzeug „Verbindung“ und zwei Felder klicken |
-| Brücke | Zwei Klemmen nacheinander klicken. Zwischen oberer und unterer Reihe entsteht ein Querverweis |
-| Rückzug | In der Spalte „Rückzug“ die Stellung klicken, die zurückfedert, dann die Zielstellung |
-| Schlüssel abziehbar | In die Spalte „Schlüssel abziehbar“ klicken |
-
-Zwischenzeilen (Leerzeilen zwischen zwei Stellungen, etwa für Wischkontakte) gibt es bei 20° und 30°.
+Schema und Tabelle `kreuzerlplaene` legt die App bei Bedarf selbst an. Fehlt `node_modules` (etwa nach einem frischen Klon), holt die Startdatei die Abhängigkeit `pg` einmalig aus dem Internet.
 
 ## Aufbau
 
-- `oeffentlich/modell.js`: Datenmodell und Prüfung, gemeinsam für Browser und Server
-- `oeffentlich/zeichnung.js`: zeichnet den Plan für Bildschirm und PDF aus derselben Formenliste
-- `oeffentlich/app.js`: Bedienung
-- `server/`: HTTP-Server (nur auf dem eigenen Rechner erreichbar) und Datenbankzugriff
+- `public/plan.js`: Regeln und Daten eines Plans, gemeinsam für Browser und Server
+- `public/zeichnung.js`: Zeichnung in Millimetern und Trefferprüfung für Mausklicks
+- `public/ausgabe.js`: gibt dieselbe Zeichnung als SVG (Bildschirm) oder PDF aus
+- `public/app.js`: Bedienung
+- `server/`: lokaler Webserver (nur 127.0.0.1, ab Port 5230) und Datenbankzugriff
+- `werkzeug/schriften.py`: erzeugt Schriften und Breitentabelle neu, nur bei einem Schriftwechsel nötig
 
-Tests: `npm test`. Der Datenbanktest läuft nur mit `TEST_DB=1` und gesetzten `PG…`-Variablen einer Testdatenbank.
+## Tests
 
-Noch nicht enthalten: die Sonderregeln der DK-Reihe (zwei Pläne, normal und gedrückt).
-
-Mitgeliefert: jsPDF (MIT) und IBM Plex Sans Condensed (SIL OFL 1.1), Lizenzen in `oeffentlich/vendor/`.
+`npm test`. Die Datenbankprüfung läuft nur, wenn `KREUZERLPLAN_TESTZUGANG` auf eine Zugangsdatei für eine Testdatenbank zeigt.
