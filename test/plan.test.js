@@ -62,6 +62,17 @@ test('Kontaktbezeichnungen: kürzen, entfernen, ältere Pläne ohne dieses Feld'
   assert.deepEqual(P.pruefen(alt).kontaktnamen, {});
 });
 
+test('Bezeichnungen im unteren Kästchen sind von den oberen unabhängig', () => {
+  const oben = P.kontaktBenennen(P.neuerPlan(), 24, 'oben').plan, p = P.kontaktBenennen(oben, 24, ' unten ', true).plan;
+  assert.deepEqual([p.kontaktnamen, p.kontaktnamenUnten], [{ 24: 'oben' }, { 24: 'unten' }]);
+  assert.deepEqual(P.pruefen(JSON.parse(JSON.stringify(p))), p);
+  assert.deepEqual(P.einstellen(p, { kontakte: 23 }).entfernt, ['Bezeichnung „oben“ am Kontakt 47/48', 'Bezeichnung „unten“ unten am Kontakt 47/48']);
+  assert.deepEqual(P.loeschen(p, { art: 'kontaktname', k: 24, unten: true }).plan, oben);
+  assert.deepEqual(P.loeschen(p, { art: 'kontaktname', k: 24, unten: false }).plan.kontaktnamenUnten, { 24: 'unten' });
+  const { kontaktnamenUnten, ...alt } = oben; // Plan aus der Fassung nur mit oberen Bezeichnungen
+  assert.deepEqual(P.pruefen(alt), oben);
+});
+
 test('Prüfen verwirft Unsinn und behält gültige Pläne unverändert', () => {
   const p = P.brueckeSetzen(P.verbindungSetzen(mit({ bezeichnung: 'Ä' }), 2, 300, 0).plan, 1, 2).plan;
   assert.deepEqual(P.pruefen(JSON.parse(JSON.stringify(p))), p);
