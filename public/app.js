@@ -296,9 +296,17 @@ function frage(titel, inhalt, knoepfe) {
 for (const b of document.querySelectorAll('[data-zu]')) b.onclick = () => b.closest('dialog').close();
 
 // ---------- Datenbank ----------
-async function anfrage(pfad, methode = 'GET', daten) {
+let ich = null; // angemeldeter Benutzer
+/** Wie „rufen“, fragt bei abgelaufener Anmeldung aber zuerst nach dem Passwort und macht dann weiter. */
+async function anfrage(...was) {
+  for (;;) {
+    try { return await rufen(...was); } catch (f) { if (f.status !== 401) throw f; }
+    await anmelden();
+  }
+}
+async function rufen(pfad, methode = 'GET', daten) {
   let antwort;
-  try { antwort = await fetch(`/api/${pfad}`, { method: methode, ...(daten && { body: JSON.stringify(daten), headers: { 'Content-Type': 'application/json' } }) }); } catch {
+  try { antwort = await fetch(`/api/${pfad}`, { method: methode, headers: { ...(ich && { 'X-Benutzer': ich.id }), ...(daten && { 'Content-Type': 'application/json' }) }, ...(daten && { body: JSON.stringify(daten) }) }); } catch {
     throw new Error('Die App antwortet nicht. Bitte „Kreuzerlplan starten“ erneut doppelklicken und es dann hier noch einmal versuchen. Diese Seite offen lassen.');
   }
   const erg = await antwort.json().catch(() => ({ fehler: 'Unerwartete Antwort der App.' }));
@@ -380,6 +388,114 @@ $('#kopieren').onclick = async () => { if (await verlassen()) await kopieren(id)
 $('#speichern').onclick = speichern;
 $('#meldung button').onclick = () => melden('');
 
+// ---------- Anmeldung und Benutzer ----------
+/** Verdeckt die App, bis jemand angemeldet ist. War schon jemand angemeldet, bleibt der Plan stehen und nur diese Person kommt zurück. */
+function anmelden() {
+  const d = $('#anmeldung'), form = d.querySelector('form'), { name, passwort, nochmal } = form.elements;
+  const knopf = form.querySelector('.haupt'), sagen = (t) => { form.querySelector('.fehler').textContent = t; };
+  let art = null; // 'anmelden', 'einrichten' oder 'warten' (Datenbank nicht erreichbar)
+  return new Promise((fertig) => {
+    const stellen = (a) => {
+      art = a;
+      const neu = a === 'einrichten';
+      form.querySelector('.text').textContent = neu ? 'Lege den ersten Benutzer an. Er bekommt alle schon gespeicherten Pläne und kann weitere Benutzer anlegen.'
+        : a === 'warten' ? 'Die Anmeldung ist gerade nicht möglich.' : ich ? 'Deine Anmeldung ist abgelaufen. Dein Plan bleibt erhalten.' : 'Bitte anmelden.';
+      form.querySelector('.felder').hidden = a === 'warten';
+      form.querySelector('.nochmal').hidden = !neu;
+      form.querySelector('.anderer').hidden = !ich;
+      for (const f of [name, passwort]) f.disabled = a === 'warten';
+      nochmal.disabled = !neu; nochmal.required = neu;
+      passwort.minLength = neu ? 8 : 0; passwort.autocomplete = neu ? 'new-password' : 'current-password';
+      name.readOnly = Boolean(ich); if (ich) name.value = ich.name;
+      knopf.textContent = neu ? 'Benutzer anlegen' : a === 'warten' ? 'Erneut versuchen' : 'Anmelden';
+      (a === 'warten' ? knopf : name.value ? passwort : name).focus();
+    };
+    const zu = (b) => {
+      ich = b; form.reset(); d.onclose = null; d.close();
+      $('#konto span').textContent = b.name;
+      fertig();
+    };
+    const nachsehen = async () => {
+      try {
+        const s = await rufen('sitzung');
+        if (s.benutzer && (!ich || s.benutzer.id === ich.id)) return zu(s.benutzer);
+        sagen(''); stellen(s.einrichten && !ich ? 'einrichten' : 'anmelden');
+      } catch (f) { stellen('warten'); sagen(f.message); }
+    };
+    form.onsubmit = async (ev) => {
+      ev.preventDefault();
+      if (knopf.disabled) return;
+      if (art === 'einrichten' && passwort.value !== nochmal.value) return sagen('Die beiden Passwörter sind nicht gleich.');
+      knopf.disabled = true; sagen('');
+      try {
+        if (art === 'warten') await nachsehen();
+        else zu((await rufen(art === 'einrichten' ? 'einrichten' : 'sitzung', 'POST', { name: name.value, passwort: passwort.value })).benutzer);
+      } catch (f) { sagen(f.message); passwort.select(); } finally { knopf.disabled = false; }
+    };
+    form.querySelector('.anderer').onclick = () => location.reload(); // Der Browser warnt vor ungespeicherten Änderungen
+    d.oncancel = (ev) => ev.preventDefault();
+    d.onclose = () => d.showModal(); // Esc darf die Anmeldung nicht wegdrücken
+    if (!d.open) d.showModal();
+    nachsehen();
+  });
+}
+
+$('#konto').onclick = () => {
+  textSchliessen(true);
+  const d = $('#kontofenster'), form = d.querySelector('form');
+  form.reset(); form.elements.name.value = ich.name; form.querySelector('.fehler').textContent = '';
+  d.querySelector('h2').textContent = `Angemeldet als ${ich.name}`;
+  $('#verwalten').hidden = !ich.verwalter;
+  d.showModal();
+};
+/** Schickt ein Formular ab und zeigt Fehler direkt darin an. */
+function formular(form, arbeit) {
+  const knopf = form.querySelector('button'), fehler = form.querySelector('.fehler');
+  form.onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (knopf.disabled) return;
+    knopf.disabled = true; fehler.textContent = '';
+    try { await arbeit(form.elements); } catch (f) { fehler.textContent = f.message; } finally { knopf.disabled = false; }
+  };
+}
+formular($('#kontofenster form'), async ({ alt, neu, nochmal }) => {
+  if (neu.value !== nochmal.value) throw new Error('Die beiden neuen Passwörter sind nicht gleich.');
+  await anfrage('passwort', 'PUT', { alt: alt.value, neu: neu.value });
+  $('#kontofenster').close(); melden('Das Passwort ist geändert.', true);
+});
+$('#abmelden').onclick = async () => {
+  $('#kontofenster').close();
+  if (!(await verlassen())) return;
+  if (!(await ausfuehren(() => rufen('sitzung', 'DELETE')))) return;
+  gespeichert = JSON.stringify(plan);
+  history.replaceState(null, '', location.pathname); location.reload();
+};
+
+async function benutzerZeichnen() {
+  const fehler = $('#benutzer .fehler');
+  const aendern = async (b, daten, text) => {
+    try { await anfrage(`benutzer/${b.id}`, 'PUT', daten); await benutzerZeichnen(); fehler.textContent = ''; melden(text, true); } catch (f) { fehler.textContent = f.message; }
+  };
+  const passwortSetzen = async (b) => {
+    const feld = e('input', { type: 'password', autocomplete: 'new-password', maxLength: 200, autofocus: true });
+    if (await frage(`Neues Passwort für ${b.name}`, [e('label', {}, 'Neues Passwort, mindestens 8 Zeichen', feld)], [[false, 'Abbrechen'], [true, 'Passwort setzen', true]])) await aendern(b, { passwort: feld.value }, `Das neue Passwort für ${b.name} gilt ab sofort.`);
+  };
+  const benutzer = await anfrage('benutzer');
+  $('#benutzer tbody').replaceChildren(...benutzer.map((b) => e('tr', {}, ...[b.name, b.verwalter ? 'Verwalter' : 'Benutzer', b.gesperrt ? 'Gesperrt' : 'Aktiv'].map((t) => e('td', { textContent: t })),
+    e('td', {}, ...(b.id === ich.id ? ['Das bist du'] : [
+      e('button', { textContent: 'Neues Passwort', onclick: () => passwortSetzen(b) }),
+      e('button', { textContent: b.gesperrt ? 'Entsperren' : 'Sperren', onclick: () => aendern(b, { gesperrt: !b.gesperrt }, b.gesperrt ? `${b.name} kann sich wieder anmelden.` : `${b.name} ist gesperrt. Die Pläne bleiben erhalten.`) }),
+    ])))));
+}
+$('#verwalten').onclick = () => ausfuehren(async () => {
+  $('#kontofenster').close(); $('#benutzer form').reset(); $('#benutzer .fehler').textContent = '';
+  await benutzerZeichnen(); $('#benutzer').showModal();
+});
+formular($('#benutzer form'), async ({ name, passwort, verwalter }) => {
+  await anfrage('benutzer', 'POST', { name: name.value, passwort: passwort.value, verwalter: verwalter.checked });
+  $('#benutzer form').reset(); await benutzerZeichnen();
+});
+
 // ---------- PDF ----------
 $('#pdf').onclick = () => { textSchliessen(true); $('#seite').innerHTML = alsSvg(Z.zeichneSeite(plan)); $('#vorschau').showModal(); $('#vorschau .blatt').scrollTop = 0; };
 $('#herunterladen').onclick = async (ev) => {
@@ -414,4 +530,5 @@ addEventListener('resize', () => textSchliessen(true));
 
 zeichnen();
 const nummer = /^#plan=(\d+)$/.exec(location.hash)?.[1];
-if (nummer) laden(nummer); else anfrage('plaene').catch((f) => melden(f.message));
+await anmelden();
+if (nummer) laden(nummer);

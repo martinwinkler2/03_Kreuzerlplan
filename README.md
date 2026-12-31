@@ -1,6 +1,6 @@
 # Kreuzerlplan
 
-Web-App zum Zeichnen, Speichern und Ausgeben von Kreuzerlplänen für Nockenschalter. Läuft lokal im Browser, für einen Benutzer, ohne Anmeldung und ohne Internet.
+Web-App zum Zeichnen, Speichern und Ausgeben von Kreuzerlplänen für Nockenschalter. Läuft lokal im Browser, mit Anmeldung und ohne Internet.
 
 ## Starten
 
@@ -17,7 +17,14 @@ Datenbank: …
 SCHEMA: …
 ```
 
-Schema und Tabelle `kreuzerlplaene` legt die App bei Bedarf selbst an. Fehlt `node_modules` (etwa nach einem frischen Klon), holt die Startdatei die Abhängigkeit `pg` einmalig aus dem Internet.
+Schema und die Tabellen `kreuzerlplaene` und `benutzer` legt die App bei Bedarf selbst an. Fehlt `node_modules` (etwa nach einem frischen Klon), holt die Startdatei die Abhängigkeit `pg` einmalig aus dem Internet.
+
+## Benutzer
+
+- Beim ersten Start legt die App den ersten Benutzer an. Er ist Verwalter und bekommt alle Pläne, die noch keinen Besitzer haben.
+- Verwalter legen weitere Benutzer an, setzen Passwörter neu und sperren Benutzer (Klick auf den eigenen Namen, „Benutzer verwalten“).
+- Jeder Benutzer sieht nur seine eigenen Pläne, auch Verwalter. Die Trennung gilt in der App: Wer die Zugangsdaten der Datenbank kennt, kann dort alles lesen.
+- Passwörter stehen nur als scrypt-Hash in der Tabelle. Hat der einzige Verwalter sein Passwort vergessen, setzt `node server/passwort.js "Benutzername"` ein neues.
 
 ## Aufbau
 
@@ -26,6 +33,7 @@ Schema und Tabelle `kreuzerlplaene` legt die App bei Bedarf selbst an. Fehlt `no
 - `public/ausgabe.js`: gibt dieselbe Zeichnung als SVG (Bildschirm) oder PDF aus
 - `public/app.js`: Bedienung
 - `server/`: lokaler Webserver (nur 127.0.0.1, ab Port 5230) und Datenbankzugriff
+- `server/anmeldung.js`: Passwortprüfung und Sitzungen (nur im Speicher, 12 Stunden ohne Aktivität)
 - `werkzeug/schriften.py`: erzeugt Schriften und Breitentabelle neu, nur bei einem Schriftwechsel nötig
 
 ## Tests
