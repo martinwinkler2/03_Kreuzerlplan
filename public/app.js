@@ -382,14 +382,22 @@ function listeZeichnen() {
   $('#leer').textContent = treffer.length ? '' : alle.length ? 'Kein Plan passt zur Suche.' : 'Es ist noch kein Plan gespeichert.';
 }
 $('#suche').addEventListener('input', listeZeichnen);
-$('#oeffnen').onclick = () => ausfuehren(async () => { textSchliessen(true); alle = await anfrage('plaene'); melden(''); $('#suche').value = ''; listeZeichnen(); $('#liste').showModal(); });
+/** Zeigt die eigenen Pläne. Beim Start nur, wenn es schon welche gibt. */
+const uebersicht = (start) => ausfuehren(async () => {
+  textSchliessen(true); alle = await anfrage('plaene'); melden('');
+  if (start && !alle.length) return;
+  $('#liste h2').textContent = start ? 'Deine Pläne' : 'Plan öffnen';
+  $('#liste [data-zu]').textContent = start ? 'Neuen Plan beginnen' : 'Schließen';
+  $('#suche').value = ''; listeZeichnen(); $('#liste').showModal();
+});
+$('#oeffnen').onclick = () => uebersicht(false);
 $('#neu').onclick = async () => { if (await verlassen()) { anzeigen(P.neuerPlan()); melden(''); $('#bezeichnung').focus(); } };
 $('#kopieren').onclick = async () => { if (await verlassen()) await kopieren(id); };
 $('#speichern').onclick = speichern;
 $('#meldung button').onclick = () => melden('');
 
 // ---------- Anmeldung und Benutzer ----------
-/** Verdeckt die App, bis jemand angemeldet ist. War schon jemand angemeldet, bleibt der Plan stehen und nur diese Person kommt zurück. */
+/** Liefert true nach einem Login und false, wenn die Anmeldung noch galt. Verdeckt die App, bis jemand angemeldet ist. War schon jemand angemeldet, bleibt der Plan stehen und nur diese Person kommt zurück. */
 function anmelden() {
   const d = $('#anmeldung'), form = d.querySelector('form'), { name, passwort, nochmal } = form.elements;
   const knopf = form.querySelector('.haupt'), sagen = (t) => { form.querySelector('.fehler').textContent = t; };
@@ -412,15 +420,15 @@ function anmelden() {
       knopf.textContent = a === 'registrieren' ? 'Registrieren' : neu ? 'Benutzer anlegen' : a === 'warten' ? 'Erneut versuchen' : 'Anmelden';
       (a === 'warten' ? knopf : name.value ? passwort : name).focus();
     };
-    const zu = (b) => {
+    const zu = (b, login) => {
       ich = b; form.reset(); d.onclose = null; d.close();
       $('#konto span').textContent = b.name;
-      fertig();
+      fertig(login);
     };
     const nachsehen = async () => {
       try {
         const s = await rufen('sitzung');
-        if (s.benutzer && (!ich || s.benutzer.id === ich.id)) return zu(s.benutzer);
+        if (s.benutzer && (!ich || s.benutzer.id === ich.id)) return zu(s.benutzer, false);
         sagen(''); stellen(s.einrichten && !ich ? 'einrichten' : 'anmelden');
       } catch (f) { stellen('warten'); sagen(f.message); }
     };
@@ -431,7 +439,7 @@ function anmelden() {
       knopf.disabled = true; sagen('');
       try {
         if (art === 'warten') await nachsehen();
-        else zu((await rufen(art === 'anmelden' ? 'sitzung' : art, 'POST', { name: name.value, passwort: passwort.value })).benutzer);
+        else zu((await rufen(art === 'anmelden' ? 'sitzung' : art, 'POST', { name: name.value, passwort: passwort.value })).benutzer, true);
       } catch (f) { sagen(f.message); passwort.select(); } finally { knopf.disabled = false; }
     };
     form.querySelector('.wechsel').onclick = () => { passwort.value = nochmal.value = ''; sagen(''); stellen(art === 'registrieren' ? 'anmelden' : 'registrieren'); };
@@ -533,5 +541,7 @@ addEventListener('resize', () => textSchliessen(true));
 
 zeichnen();
 const nummer = /^#plan=(\d+)$/.exec(location.hash)?.[1];
-await anmelden();
-if (nummer) laden(nummer);
+if (await anmelden() || !nummer) { // Nach dem Login zuerst die Übersicht, beim Neuladen wieder der offene Plan
+  history.replaceState(null, '', location.pathname);
+  uebersicht(true);
+} else laden(nummer);
