@@ -1,0 +1,4 @@
+node_modules/
+# Enthält das Datenbankpasswort
+.env
+Postgre Datenbank.txt
