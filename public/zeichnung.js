@@ -16,7 +16,8 @@ function abschnitte(text, schrift) {
   for (const roh of text) {
     let z = roh, c = roh.codePointAt(0), s = schrift;
     if (c === 0xFE0F || c === 0x200D) continue;
-    if (!tabelle[s].has(c)) { s = 'f'; if (!tabelle.f.has(c)) { z = '□'; c = 0x25A1; } }
+    if (!tabelle[s].has(c) || (c >= 0x370 && c <= 0x3FF)) { // Griechisch ist in Jost zu klein gezeichnet
+      s = 'f'; if (!tabelle.f.has(c)) { z = '□'; c = 0x25A1; } }
     const letzter = erg[erg.length - 1];
     if (letzter?.s === s) { letzter.t += z; letzter.b += tabelle[s].get(c); } else erg.push({ s, t: z, b: tabelle[s].get(c) });
   }

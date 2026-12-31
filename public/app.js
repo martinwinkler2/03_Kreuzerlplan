@@ -242,7 +242,7 @@ async function einstellen(aenderung) {
       [e('ul', {}, ...erg.entfernt.map((t) => e('li', { textContent: t }))), 'Mit „Rückgängig“ lässt sich das zurücknehmen.'], [[false, 'Abbrechen'], [true, n === 1 ? 'Ändern und Eintrag entfernen' : 'Ändern und Einträge entfernen', true]]);
     if (!ok) return zeichnen();
   }
-  uebernehmen({ plan: erg.plan });
+  uebernehmen({ plan: P.einstellen(plan, aenderung).plan });
 }
 $('#schritt').append(...P.SCHRITTE.map((s) => new Option(`${s}°`, s)));
 $('#kontakte').append(...Array.from({ length: P.MAX_KONTAKTE }, (_, i) => new Option(i + 1, i + 1)));
@@ -273,9 +273,9 @@ function frage(titel, inhalt, knoepfe) {
   d.querySelector('h2').textContent = titel;
   d.querySelector('.inhalt').replaceChildren(...inhalt.map((i) => (typeof i === 'string' ? e('p', { textContent: i }) : i)));
   return new Promise((fertig) => {
-    let wert = knoepfe.find(([, t]) => t === 'Abbrechen')[0];
-    d.querySelector('.knoepfe').replaceChildren(...knoepfe.map(([w, text, haupt]) => e('button', { textContent: text, className: haupt ? 'haupt' : '', autofocus: Boolean(haupt), onclick: () => { wert = w; d.close(); } })));
-    d.addEventListener('close', () => fertig(wert), { once: true });
+    const abbruch = knoepfe.find(([, t]) => t === 'Abbrechen')[0];
+    d.querySelector('.knoepfe').replaceChildren(...knoepfe.map(([w, text, haupt]) => e('button', { textContent: text, className: haupt ? 'haupt' : '', autofocus: Boolean(haupt), onclick: () => { d.close(); fertig(w); } })));
+    d.oncancel = () => fertig(abbruch);
     d.showModal();
   });
 }
