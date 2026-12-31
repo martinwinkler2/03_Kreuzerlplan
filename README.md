@@ -22,7 +22,8 @@ Schema und die Tabellen `kreuzerlplaene` und `benutzer` legt die App bei Bedarf 
 ## Benutzer
 
 - Beim ersten Start legt die App den ersten Benutzer an. Er ist Verwalter und bekommt alle Pläne, die noch keinen Besitzer haben.
-- Verwalter legen weitere Benutzer an, setzen Passwörter neu und sperren Benutzer (Klick auf den eigenen Namen, „Benutzer verwalten“).
+- Weitere Benutzer registrieren sich auf der Anmeldeseite selbst, immer ohne Verwalterrechte.
+- Verwalter legen ebenfalls Benutzer an, setzen Passwörter neu und sperren Benutzer (Klick auf den eigenen Namen, „Benutzer verwalten“).
 - Jeder Benutzer sieht nur seine eigenen Pläne, auch Verwalter. Die Trennung gilt in der App: Wer die Zugangsdaten der Datenbank kennt, kann dort alles lesen.
 - Passwörter stehen nur als scrypt-Hash in der Tabelle. Hat der einzige Verwalter sein Passwort vergessen, setzt `node server/passwort.js "Benutzername"` ein neues.
 
