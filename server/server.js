@@ -52,6 +52,11 @@ async function api(db, sitzungen, req, res, pfad) {
     if (!b) throw new Anfragefehler(409, 'Es gibt schon einen Benutzer. Bitte die Seite neu laden und anmelden.');
     return anmelden(b);
   }
+  if (ist('POST', '/api/registrieren')) {
+    const daten = await koerper(req), n = nameAus(daten);
+    if (!(await db.gibtBenutzer())) throw new Anfragefehler(409, 'Es gibt noch keinen Benutzer. Bitte die Seite neu laden und den ersten anlegen.');
+    return anmelden(await db.benutzerAnlegen(n, await neuesPasswort(daten.passwort), false));
+  }
   if (ist('POST', '/api/sitzung')) {
     const daten = await koerper(req), n = nameAus(daten);
     if (sitzungen.gebremst(n)) throw new Anfragefehler(429, 'Zu viele falsche Versuche. Bitte 30 Sekunden warten.');

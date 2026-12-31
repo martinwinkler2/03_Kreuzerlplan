@@ -84,6 +84,7 @@ test('Datenbank: Umstellung, eigene Pläne, Benutzer verwalten', { skip: !testzu
       const gast = als({}), an = (name, passwort) => gast('/sitzung', 'POST', { name, passwort });
       assert.deepEqual((await gast('/sitzung')).daten, { benutzer: null, einrichten: true });
       assert.equal((await gast('/einrichten', 'POST', { name: 'Anna', passwort: 'kurz' })).status, 400);
+      assert.equal((await gast('/registrieren', 'POST', { name: 'Frueh', passwort: 'geheim-1' })).status, 409);
       // Zwei gleichzeitige Einrichtungen: Nur eine gelingt
       const versuche = await Promise.all(['Anna', 'Eva'].map((name) => gast('/einrichten', 'POST', { name, passwort: 'geheim-1' })));
       assert.deepEqual(versuche.map((v) => v.status).sort(), [200, 409]);
@@ -115,6 +116,15 @@ test('Datenbank: Umstellung, eigene Pläne, Benutzer verwalten', { skip: !testzu
       assert.equal((await bernd(`/plaene/${k.id}`, 'PUT', { plan, fassung: 1 })).status, 409);
       assert.deepEqual((await bernd(`/plaene/${a.id}`)).daten.inhalt, plan);
       assert.equal((await bernd('/plaene/999999')).status, 404);
+
+      // Selbst registrieren: sofort angemeldet, nie Verwalter, nur eigene Pläne
+      const r = await gast('/registrieren', 'POST', { name: ' Clara ', passwort: 'geheim-6', verwalter: true }), clara = als(r.kopf);
+      assert.deepEqual([r.status, r.daten.benutzer.name, r.daten.benutzer.verwalter], [200, 'Clara', false]);
+      assert.deepEqual((await clara('/plaene')).daten, []);
+      assert.equal((await clara(`/plaene/${a.id}`)).status, 404);
+      assert.equal((await clara('/benutzer')).status, 403);
+      assert.equal((await gast('/registrieren', 'POST', { name: 'CLARA', passwort: 'geheim-7' })).status, 409);
+      assert.equal((await gast('/registrieren', 'POST', { name: 'Dora', passwort: 'kurz' })).status, 400);
 
       // Passwort ändern, neu setzen, sperren
       assert.equal((await bernd('/passwort', 'PUT', { alt: 'falsch', neu: 'geheim-4' })).status, 403);

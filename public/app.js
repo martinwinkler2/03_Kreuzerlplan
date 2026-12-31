@@ -393,21 +393,23 @@ $('#meldung button').onclick = () => melden('');
 function anmelden() {
   const d = $('#anmeldung'), form = d.querySelector('form'), { name, passwort, nochmal } = form.elements;
   const knopf = form.querySelector('.haupt'), sagen = (t) => { form.querySelector('.fehler').textContent = t; };
-  let art = null; // 'anmelden', 'einrichten' oder 'warten' (Datenbank nicht erreichbar)
+  let art = null; // 'anmelden', 'registrieren', 'einrichten' (erster Benutzer) oder 'warten' (Datenbank nicht erreichbar)
   return new Promise((fertig) => {
     const stellen = (a) => {
       art = a;
-      const neu = a === 'einrichten';
-      form.querySelector('.text').textContent = neu ? 'Lege den ersten Benutzer an. Er bekommt alle schon gespeicherten Pläne und kann weitere Benutzer anlegen.'
+      const neu = a === 'einrichten' || a === 'registrieren', wechsel = form.querySelector('.wechsel');
+      form.querySelector('.text').textContent = a === 'registrieren' ? 'Lege deinen eigenen Benutzer an. Du siehst danach nur deine eigenen Pläne.' : neu ? 'Lege den ersten Benutzer an. Er bekommt alle schon gespeicherten Pläne und kann weitere Benutzer anlegen.'
         : a === 'warten' ? 'Die Anmeldung ist gerade nicht möglich.' : ich ? 'Deine Anmeldung ist abgelaufen. Dein Plan bleibt erhalten.' : 'Bitte anmelden.';
       form.querySelector('.felder').hidden = a === 'warten';
       form.querySelector('.nochmal').hidden = !neu;
       form.querySelector('.anderer').hidden = !ich;
+      wechsel.hidden = Boolean(ich) || !['anmelden', 'registrieren'].includes(a);
+      wechsel.textContent = a === 'registrieren' ? 'Zurück zur Anmeldung' : 'Neuen Benutzer registrieren';
       for (const f of [name, passwort]) f.disabled = a === 'warten';
       nochmal.disabled = !neu; nochmal.required = neu;
       passwort.minLength = neu ? 8 : 0; passwort.autocomplete = neu ? 'new-password' : 'current-password';
       name.readOnly = Boolean(ich); if (ich) name.value = ich.name;
-      knopf.textContent = neu ? 'Benutzer anlegen' : a === 'warten' ? 'Erneut versuchen' : 'Anmelden';
+      knopf.textContent = a === 'registrieren' ? 'Registrieren' : neu ? 'Benutzer anlegen' : a === 'warten' ? 'Erneut versuchen' : 'Anmelden';
       (a === 'warten' ? knopf : name.value ? passwort : name).focus();
     };
     const zu = (b) => {
@@ -425,13 +427,14 @@ function anmelden() {
     form.onsubmit = async (ev) => {
       ev.preventDefault();
       if (knopf.disabled) return;
-      if (art === 'einrichten' && passwort.value !== nochmal.value) return sagen('Die beiden Passwörter sind nicht gleich.');
+      if (['einrichten', 'registrieren'].includes(art) && passwort.value !== nochmal.value) return sagen('Die beiden Passwörter sind nicht gleich.');
       knopf.disabled = true; sagen('');
       try {
         if (art === 'warten') await nachsehen();
-        else zu((await rufen(art === 'einrichten' ? 'einrichten' : 'sitzung', 'POST', { name: name.value, passwort: passwort.value })).benutzer);
+        else zu((await rufen(art === 'anmelden' ? 'sitzung' : art, 'POST', { name: name.value, passwort: passwort.value })).benutzer);
       } catch (f) { sagen(f.message); passwort.select(); } finally { knopf.disabled = false; }
     };
+    form.querySelector('.wechsel').onclick = () => { passwort.value = nochmal.value = ''; sagen(''); stellen(art === 'registrieren' ? 'anmelden' : 'registrieren'); };
     form.querySelector('.anderer').onclick = () => location.reload(); // Der Browser warnt vor ungespeicherten Änderungen
     d.oncancel = (ev) => ev.preventDefault();
     d.onclose = () => d.showModal(); // Esc darf die Anmeldung nicht wegdrücken
