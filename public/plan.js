@@ -24,7 +24,8 @@ export function neuerPlan() {
     kunde: { nummer: '', name: '', strasse: '', ort: '', telefon: '', email: '', datum: heute() },
     schritt: 30, start: 270, kontakte: MAX_KONTAKTE, zwischenzeilen: true,
     beschriftungen: {}, // { "270": "VORLAUF" }
-    kontaktnamen: {},   // { "1": "K1" }, Bezeichnung je Kontakt
+    kontaktnamen: {},   // { "1": "K1" }, Bezeichnung je Kontakt im oberen Kästchen
+    kontaktnamenUnten: {}, // ebenso im unteren Kästchen
     kreuze: [],         // { k: Kontakt, g: Grad }
     verbindungen: [],   // { k, von, bis }  von steht in der Tabelle über bis
     bruecken: [],       // [kleinere Klemme, größere Klemme]
@@ -118,10 +119,13 @@ export function beschriften(p, g, text) {
   return { plan: n };
 }
 
-export function kontaktBenennen(p, k, text) {
-  const n = kopie(p);
+/** Feld des Plans mit den Bezeichnungen der oberen oder unteren Kästchen. */
+export const namensliste = (unten) => (unten ? 'kontaktnamenUnten' : 'kontaktnamen');
+
+export function kontaktBenennen(p, k, text, unten = false) {
+  const n = kopie(p), namen = n[namensliste(unten)];
   const t = text.trim().slice(0, LAENGE.kontaktname);
-  if (t) n.kontaktnamen[k] = t; else delete n.kontaktnamen[k];
+  if (t) namen[k] = t; else delete namen[k];
   return { plan: n };
 }
 
@@ -134,7 +138,7 @@ export function loeschen(p, e) {
   else if (e.art === 'kreuz') return kreuzUmschalten(p, e.k, e.g);
   else if (e.art === 'schluessel') return schluesselUmschalten(p, e.g);
   else if (e.art === 'beschriftung') delete n.beschriftungen[e.g];
-  else if (e.art === 'kontaktname') delete n.kontaktnamen[e.k];
+  else if (e.art === 'kontaktname') delete n[namensliste(e.unten)][e.k];
   return { plan: n };
 }
 
@@ -151,7 +155,10 @@ export function einstellen(p, aenderung) {
   const behalten = (liste, passt, name) => liste.filter((x) => passt(x) || (entfernt.push(name(x)), false));
 
   n.beschriftungen = Object.fromEntries(behalten(Object.entries(n.beschriftungen), ([g]) => haupt(+g), ([g, t]) => `Beschriftung „${t}“ bei ${g}°`));
-  n.kontaktnamen = Object.fromEntries(behalten(Object.entries(n.kontaktnamen), ([k]) => +k <= n.kontakte, ([k, t]) => `Bezeichnung „${t}“ am Kontakt ${klemmen(+k)}`));
+  for (const unten of [false, true]) {
+    const f = namensliste(unten);
+    n[f] = Object.fromEntries(behalten(Object.entries(n[f]), ([k]) => +k <= n.kontakte, ([k, t]) => `Bezeichnung „${t}“ ${unten ? 'unten ' : ''}am Kontakt ${klemmen(+k)}`));
+  }
   n.kreuze = behalten(n.kreuze, (x) => x.k <= n.kontakte && idx.has(x.g), (x) => `Kreuz ${klemmen(x.k)} bei ${x.g}°`);
   n.verbindungen = behalten(n.verbindungen, (v) => v.k <= n.kontakte && idx.has(v.von) && idx.has(v.bis) && idx.get(v.von).i < idx.get(v.bis).i,
     (v) => `Verbindung ${klemmen(v.k)} von ${v.von}° bis ${v.bis}°`);
@@ -182,8 +189,9 @@ export function pruefen(roh) {
   if (objekt(roh.beschriftungen)) {
     for (const [g, t] of Object.entries(roh.beschriftungen)) if (/^\d{1,3}$/.test(g) && text(t, LAENGE.beschriftung).trim()) p.beschriftungen[g] = text(t, LAENGE.beschriftung).trim();
   }
-  if (objekt(roh.kontaktnamen)) { // fehlt bei Plänen aus älteren Fassungen
-    for (const [k, t] of Object.entries(roh.kontaktnamen)) if (/^[1-9]\d?$/.test(k) && text(t, LAENGE.kontaktname).trim()) p.kontaktnamen[k] = text(t, LAENGE.kontaktname).trim();
+  for (const f of [namensliste(false), namensliste(true)]) {
+    if (!objekt(roh[f])) continue; // fehlt bei Plänen aus älteren Fassungen
+    for (const [k, t] of Object.entries(roh[f])) if (/^[1-9]\d?$/.test(k) && text(t, LAENGE.kontaktname).trim()) p[f][k] = text(t, LAENGE.kontaktname).trim();
   }
   p.kreuze = einmal(liste(roh.kreuze).filter((x) => zahl(x?.k) && x.k > 0 && zahl(x.g)).map(({ k, g }) => ({ k, g })), (x) => `${x.k}:${x.g}`);
   p.verbindungen = einmal(liste(roh.verbindungen).filter((v) => zahl(v?.k) && v.k > 0 && zahl(v.von) && zahl(v.bis)).map(({ k, von, bis }) => ({ k, von, bis })), (v) => `${v.k}:${v.von}:${v.bis}`);

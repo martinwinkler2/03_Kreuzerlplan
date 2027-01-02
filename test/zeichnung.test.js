@@ -30,6 +30,7 @@ export function voll(schritt, start, text = 'VORLAUF RECHTS') {
   for (let k = 1; k < 24; k += 1) p = P.verbindungSetzen(p, k, z[k % 5].g, z[k % 5 + 1 + k % 6].g).plan;
   for (const b of [[2, 4], [2, 48], [6, 8], [6, 10], [10, 12], [4, 20], [1, 3], [1, 47], [5, 9], [2, 3], [2, 5], [2, 47], [2, 41], [7, 10], [9, 10], [11, 10], [13, 24], [15, 24]]) p = P.brueckeSetzen(p, ...b).plan;
   for (let k = 1; k <= 24; k++) p = P.kontaktBenennen(p, k, ['K1', 'Motor', 'HAUPTSCHÜTZ LINKS WW', 'Ω≥5 lang mit Wort'][k % 4]).plan;
+  for (let k = 1; k <= 24; k++) p = P.kontaktBenennen(p, k, ['Pumpe', 'X2:14', 'NOTBELEUCHTUNG WWWWW', 'Lüfter Halle 3'][k % 4], true).plan;
   return p;
 }
 
@@ -70,17 +71,21 @@ test('Trefferprüfung findet Felder, Klemmen und Einträge', () => {
   assert.deepEqual(Z.eintraegeBei(p, l, l.rueckzuege[0].x, y(285)), [{ art: 'rueckzug', nr: 0 }]);
 });
 
-test('Kontaktbezeichnung bleibt im Feld über der Klemmennummer und ist dort zu treffen', () => {
-  for (const name of ['K1', 'Motor 1', 'Hauptschütz links', 'W'.repeat(20)]) {
-    const p = P.brueckeSetzen(P.kontaktBenennen(P.neuerPlan(), 3, name).plan, 5, 6).plan, l = Z.aufteilung(p);
-    const o = l.symbol + 1.3, u = o + l.namen.feld, x = l.xk(3);
-    const texte = Z.zeichneSchaltprogramm(p, l).filter((f) => f.art === 'text' && f.farbe === '#a51e22' && f.y > l.symbol && f.y < l.mitte);
-    assert.ok(texte.length);
-    for (const f of texte) for (const [a, b] of kasten(f)) assert.ok(a > x - l.halb && a < x + l.halb && b > o && b < u, `„${f.text}“ ragt aus dem Feld`);
-    assert.deepEqual(Z.eintraegeBei(p, l, x, (o + u) / 2), [{ art: 'kontaktname', k: 3 }]);
-    assert.equal(Z.treffer(p, l, x, u + 1).klemme, 5);
-    assert.equal(Z.treffer(p, l, x, l.symbolEnde - 3).klemme, 6);
-    assert.equal(Z.eintraegeBei(p, l, x, l.symbolEnde - 3)[0].art, 'bruecke');
+test('Kontaktbezeichnungen bleiben im Feld bei der Klemmennummer und sind dort zu treffen', () => {
+  const namen = ['', 'K1', 'Motor 1', 'Hauptschütz links', 'W'.repeat(20)];
+  for (const oben of namen) for (const unten of namen) {
+    let p = P.brueckeSetzen(P.neuerPlan(), 5, 6).plan;
+    p = P.kontaktBenennen(P.kontaktBenennen(p, 3, oben).plan, 3, unten, true).plan;
+    const l = Z.aufteilung(p), x = l.xk(3);
+    const formen = Z.zeichneSchaltprogramm(p, l).filter((f) => f.art === 'text' && f.farbe === '#a51e22');
+    for (const [name, n, istUnten] of [[oben, l.namen, false], [unten, l.namenUnten, true]]) {
+      const texte = formen.filter((f) => f.y > l.symbol && f.y < l.symbolEnde && (f.y > l.mitte) === istUnten);
+      assert.equal(texte.length > 0, name !== '');
+      for (const f of texte) for (const [a, b] of kasten(f)) assert.ok(a > x - l.halb && a < x + l.halb && b > n.y && b < n.y + n.feld, `„${f.text}“ ragt aus dem Feld`);
+      assert.deepEqual(Z.eintraegeBei(p, l, x, n.y + n.feld / 2), [name ? { art: 'kontaktname', k: 3, unten: istUnten } : { art: 'bruecke', nr: 0, b: [5, 6] }]);
+      const t = Z.treffer(p, l, x, istUnten ? n.y - 1 : n.y + n.feld + 1); // auf der Klemmennummer
+      assert.deepEqual([t.klemme, t.namensfeld], [istUnten ? 6 : 5, false]);
+    }
   }
 });
 

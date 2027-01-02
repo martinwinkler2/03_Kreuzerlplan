@@ -32,7 +32,7 @@ function anleitung() {
     case 'bruecke': return erster ? `Schritt 2 von 2: Zweite Klemme anklicken, die mit Klemme ${erster.klemme} verbunden wird.` : 'Schritt 1 von 2: Erste Klemme der Brücke anklicken.';
     case 'rueckzug': return erster ? `Schritt 2 von 2: Stellung anklicken, in die ${grad(erster.i)} zurückfedert.` : 'Schritt 1 von 2: Stellung anklicken, die zurückfedert.';
     case 'schluessel': return 'In der Spalte „Schlüssel abziehbar“ die Stellung anklicken, um das Kreuz zu setzen oder zu entfernen.';
-    case 'beschriftung': return 'Stellung oder Kontaktfeld über der Klemmennummer anklicken und Text eingeben. Eingabetaste übernimmt, Tabulator geht weiter.';
+    case 'beschriftung': return 'Stellung oder Kontaktfeld bei der Klemmennummer (oben oder unten) anklicken und Text eingeben. Eingabetaste übernimmt, Tabulator geht weiter.';
     default: return 'Eintrag anklicken, der gelöscht werden soll.';
   }
 }
@@ -77,7 +77,8 @@ function markenZeichnen() {
   if (werkzeug === 'rueckzug') for (const z of l.zeilen) if (z.haupt && z.i !== erster?.i) kasten('moeglich', links, z.y, breite, l.zh);
   if (zeiger) {
     if (zeiger.bereich === 'klemme') { 
-      if (benennbar(zeiger) || (werkzeug === 'loeschen' && zeiger.namensfeld && plan.kontaktnamen[zeiger.k])) kasten('zeiger stark', l.xk(zeiger.k) - l.halb, l.symbol + 1.3, 2 * l.halb, l.namen.feld);
+      const n = zeiger.unten ? l.namenUnten : l.namen;
+      if (benennbar(zeiger) || (werkzeug === 'loeschen' && zeiger.namensfeld && plan[P.namensliste(zeiger.unten)][zeiger.k])) kasten('zeiger stark', l.xk(zeiger.k) - l.halb, n.y, 2 * l.halb, n.feld);
       else if (werkzeug === 'bruecke' || werkzeug === 'loeschen') klemme('zeiger stark', zeiger.klemme);
     }
     else if (zeiger.bereich === 'feld' && !['schluessel', 'beschriftung', 'rueckzug'].includes(werkzeug)) {
@@ -129,26 +130,26 @@ function waehlen(w) { textSchliessen(true); werkzeug = w; erster = null; ziehen 
 function abbrechen() { erster = null; ziehen = false; hinweis = ''; leisteZeichnen(); markenZeichnen(); }
 
 // ---------- Beschriftung ----------
-let textZiel = null; // { g } für eine Stellung, { k } für einen Kontakt
+let textZiel = null; // { g } für eine Stellung, { k, unten } für das obere oder untere Kästchen eines Kontakts
 function textOeffnen(ziel) {
   textSchliessen(true);
   const feld = $('#textfeld'), gesamt = $('#plan').getBoundingClientRect().width, m = gesamt / 182;
   textZiel = ziel;
-  const kontakt = ziel.k !== undefined;
+  const kontakt = ziel.k !== undefined, namen = ziel.unten ? l.namenUnten : l.namen;
   feld.maxLength = kontakt ? P.LAENGE.kontaktname : P.LAENGE.beschriftung;
-  feld.value = (kontakt ? plan.kontaktnamen[ziel.k] : plan.beschriftungen[ziel.g]) || '';
-  feld.setAttribute('aria-label', kontakt ? `Bezeichnung des Kontakts ${P.klemmen(ziel.k)}` : `Beschriftung der Stellung ${ziel.g}°`);
+  feld.value = (kontakt ? plan[P.namensliste(ziel.unten)][ziel.k] : plan.beschriftungen[ziel.g]) || '';
+  feld.setAttribute('aria-label', kontakt ? `Bezeichnung ${ziel.unten ? 'unten' : 'oben'} am Kontakt ${P.klemmen(ziel.k)}` : `Beschriftung der Stellung ${ziel.g}°`);
   const h = kontakt ? 28 : Math.max(24, l.zh * m), b = Math.max(150, (l.s.grad - l.s.text) * m);
   const x = kontakt ? Math.min(gesamt - b - 4, (l.xk(ziel.k) - 14) * m - b / 2) : (l.s.text - 14) * m;
-  const y = kontakt ? l.symbol + 1.3 + l.namen.feld / 2 : l.zu.get(ziel.g).my;
+  const y = kontakt ? namen.y + namen.feld / 2 : l.zu.get(ziel.g).my;
   Object.assign(feld.style, { left: `${x}px`, top: `${(y - 91) * m - h / 2}px`, width: `${b}px`, height: `${h}px` });
   feld.hidden = false; feld.focus(); feld.select();
 }
 function textSchliessen(behalten) {
   if (textZiel === null) return;
-  const { g, k } = textZiel, text = $('#textfeld').value;
+  const { g, k, unten } = textZiel, text = $('#textfeld').value;
   textZiel = null; $('#textfeld').hidden = true;
-  if (behalten) uebernehmen(k === undefined ? P.beschriften(plan, g, text) : P.kontaktBenennen(plan, k, text));
+  if (behalten) uebernehmen(k === undefined ? P.beschriften(plan, g, text) : P.kontaktBenennen(plan, k, text, unten));
 }
 $('#textfeld').addEventListener('blur', () => textSchliessen(true));
 $('#textfeld').addEventListener('keydown', (ev) => {
@@ -157,7 +158,7 @@ $('#textfeld').addEventListener('keydown', (ev) => {
   else if (ev.key === 'Enter') textSchliessen(true);
   else if (ev.key === 'Escape') { ev.preventDefault(); textSchliessen(false); } else if (ev.key === 'Tab') {
     ev.preventDefault();
-    const ziele = textZiel.k === undefined ? l.zeilen.filter((z) => z.haupt).map((z) => ({ g: z.g })) : Array.from({ length: plan.kontakte }, (_, n) => ({ k: n + 1 }));
+    const ziele = textZiel.k === undefined ? l.zeilen.filter((z) => z.haupt).map((z) => ({ g: z.g })) : Array.from({ length: plan.kontakte }, (_, n) => ({ k: n + 1, unten: textZiel.unten }));
     const i = ziele.findIndex((z) => z.g === textZiel.g && z.k === textZiel.k) + (ev.shiftKey ? -1 : 1);
     if (ziele[i]) textOeffnen(ziele[i]); else textSchliessen(true);
   }
@@ -216,7 +217,7 @@ function klick(t, ev) {
     if (erg.plan) erster = null;
     return uebernehmen(erg);
   }
-  if (benennbar(t)) { sagen(''); return textOeffnen({ k: t.k }); }
+  if (benennbar(t)) { sagen(''); return textOeffnen({ k: t.k, unten: t.unten }); }
   if (!erster && (t.bereich === 'schluessel' || (werkzeug === 'schluessel' && t.zeile))) return t.zeile.haupt ? uebernehmen(P.schluesselUmschalten(plan, t.zeile.g)) : sagen(nurHaupt);
   if (!erster && (t.bereich === 'text' || (werkzeug === 'beschriftung' && t.zeile))) { if (!t.zeile.haupt) return sagen(nurHaupt); sagen(''); return textOeffnen({ g: t.zeile.g }); }
   if (werkzeug === 'kreuz') return t.bereich === 'feld' ? uebernehmen(P.kreuzUmschalten(plan, t.k, t.zeile.g)) : sagen('Bitte ein Feld in den Kontaktspalten anklicken.');
